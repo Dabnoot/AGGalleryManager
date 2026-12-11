@@ -281,210 +281,34 @@ public class VideoEnabledWebView extends WebView
                         clipboard.setPrimaryClip(clipData);
                         break;
                     case ID_DOWNLOAD_IMAGE:
-                        //Use the download manager to download the file:
+
                         if(gsNodeData_src == null){
                             Toast.makeText(getContext(), "Problem identifying download. Try again.", Toast.LENGTH_SHORT).show();
-                        }
-                        Toast.makeText(getContext(), "Processing download.", Toast.LENGTH_SHORT).show();
-
-                        Context cApplicationContext = gcContext.getApplicationContext();
-
-                        String sFileNameRaw = gsNodeData_src;
-                        if(sFileNameRaw.contains("/")){
-                            sFileNameRaw = gsNodeData_src.substring(gsNodeData_src.lastIndexOf("/") + 1);
-                        }
-                        String sFileName = GlobalClass.cleanFileNameViaTrim(sFileNameRaw);
-
-                        //Create a destination Uri for the file to be downloaded to, ensuring that the
-                        //  file name is unique:
-                        try {
-                            sFileName = URLDecoder.decode(sFileName, StandardCharsets.UTF_8.toString());
-                        } catch (Exception e){
-                            Log.d("VideoEnabledWebView: onMenuItemClick()", "Trouble with URL Decoder.");
-                        }
-                        String sOriginalFileName = sFileName;
-                        if(sFileName.length() > GlobalClass.AGGM_MAX_FILENAME_LENGTH){
-                            //Limit max length of file name or download manager will do it for you.
-                            String sFileBaseName = sFileName.substring(0, sFileName.lastIndexOf("."));
-                            String sFileExtension = sFileName.substring(sFileName.lastIndexOf("."));
-                            if(sFileExtension.length() > 5){
-                                Log.d("VideoEnabledWebView: onMenuItemClick()", "File extension wierd. Not processing due to uncaptured case.");
-                                return true;
-                            }
-                            int iAmountToTrim = sFileName.length() - GlobalClass.AGGM_MAX_FILENAME_LENGTH;
-                            sFileBaseName = sFileBaseName.substring(0, sFileBaseName.length() - iAmountToTrim);
-                            sFileBaseName = sFileBaseName.trim();
-                            sFileName = sFileBaseName + sFileExtension;
-
-
-                        }
-                        //Two locations must be checked to confirm that the filename is unique. The file's final
-                        //  destination is the Holding folder. The file's intermediate destination is
-                        //  the App-internal storage directory, as an app can only download files to their
-                        //  own storage location. This app will move the file from HoldingTemp to Holding
-                        //  to prevent Android DL cleanup from removing "unused files". Therefore, the
-                        //  file name must be unique to both locations.
-
-                        String sFileNameCandidate = sFileName; //FileName is non-jumbled at this point.
-                        String sMetadataFileName = "";
-
-                        boolean bFileNamesAreUnique = false;
-                        int iMaxIterations = 10000;
-                        int iIteration = 0;
-                        while(!bFileNamesAreUnique) {
-                            iIteration++;
-                            sFileNameCandidate = GlobalClass.getUniqueFileName(GlobalClass.gUriImageDownloadHoldingFolder, sFileNameCandidate, true);
-                            sFileNameCandidate = GlobalClass.getUniqueFileNameAppInternalTempStorage(GlobalClass.gfImageDownloadHoldingFolderTemp, sFileNameCandidate, false);
-
-                            //The metadata filename must also be available and have a base name of the media file:
-                            sMetadataFileName = sFileNameCandidate + ".tad";  //.dat extension but jumbled.
-                            sMetadataFileName = GlobalClass.getUniqueFileName(GlobalClass.gUriImageDownloadHoldingFolder, sMetadataFileName, false);
-                            sMetadataFileName = GlobalClass.getUniqueFileNameAppInternalTempStorage(GlobalClass.gfImageDownloadHoldingFolderTemp, sMetadataFileName, false);
-
-                            String sMetadataFileNameCompareString = sMetadataFileName.substring(0, sMetadataFileName.lastIndexOf("."));
-                            if(sMetadataFileNameCompareString.equals(sFileNameCandidate)){
-                                bFileNamesAreUnique = true;
-                            } else {
-                                sFileNameCandidate = sFileName + "_" + iIteration;
-                            }
-                            if(iIteration > iMaxIterations){
-                                String sMessage = "Too many files of the same name in holding folder or holding folder temporary storage.";
-                                Toast.makeText(getContext(), sMessage, Toast.LENGTH_SHORT).show();
-                                return true;
-                            }
-
-                        }
-                        sFileName = sFileNameCandidate;
-
-                        String sDownloadFolderRelativePath = GlobalClass.gsImageDownloadHoldingFolderTempRPath; //Android will DL to internal storage only.
-                        String sDownloadManagerDownloadFolder;
-                        File fExternalFilesDir = cApplicationContext.getExternalFilesDir(null);
-                        if(fExternalFilesDir != null) {
-                            sDownloadManagerDownloadFolder = fExternalFilesDir.getAbsolutePath() +
-                                    sDownloadFolderRelativePath;
-                        } else {
-                            String sMessage = "Could not identify external files dir.";
-                            Toast.makeText(getContext(), sMessage, Toast.LENGTH_SHORT).show();
                             return true;
                         }
 
-                        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(gsNodeData_src));
-                        //request.addRequestHeader("User-Agent", GlobalClass.giWebViewSettings_UserAgentString);
-                        //request.addRequestHeader("cookie", GlobalClass.gsCookie);
-                        request.setTitle("AGGallery+ Download Single Image")
-                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE) //Make download notifications disappear when completed.
-                                //Set to equivalent of binary file so that Android MediaStore will not try to index it,
-                                //  and the user can't easily open it. https://stackoverflow.com/questions/6783921/which-mime-type-to-use-for-a-binary-file-thats-specific-to-my-program
-                                .setMimeType("application/octet-stream")
-                                .setDestinationInExternalFilesDir(cApplicationContext, sDownloadFolderRelativePath, sFileName);
+                        String sWebPageURL = webView.getUrl();
+                        if(sWebPageURL == null){
+                            Log.d("MenuItemClick", "Could not get webpage address. Download aborted.");
+                            return true;
+                        }
 
-                        DownloadManager downloadManager = (DownloadManager) cApplicationContext.getSystemService(Context.DOWNLOAD_SERVICE);
-                        long lDownloadID = downloadManager.enqueue(request);
-                        long[] lDownloadIDs = new long[1];
-                        lDownloadIDs[0] = lDownloadID;
+                        String sUserAgent = webView.getSettings().getUserAgentString();
 
-                        //Call a worker to monitor the download and move the file into the holding folder out of the DM's reach:
                         String sCallerID = "VideoEnabledWebView:onCreateContextMenu().MenuItem.OnMenuItemClickListener";
                         Double dTimeStamp = GlobalClass.GetTimeStampDouble();
-                        Data dataDownloadPostProcessor = new Data.Builder()
+                        Data dataDownloadImageHF = new Data.Builder()
                                 .putString(GlobalClass.EXTRA_CALLER_ID, sCallerID)
                                 .putDouble(GlobalClass.EXTRA_CALLER_TIMESTAMP, dTimeStamp)
-                                .putString(Worker_DownloadPostProcessing.KEY_ARG_PATH_TO_MONITOR_FOR_DOWNLOADS, sDownloadManagerDownloadFolder)
-                                .putString(Worker_DownloadPostProcessing.KEY_ARG_RELATIVE_PATH_TO_FOLDER, "Holding") //Holding folder name.
-                                .putInt(Worker_DownloadPostProcessing.KEY_ARG_MEDIA_CATEGORY, GlobalClass.MEDIA_CATEGORY_IMAGES)
-                                .putLongArray(Worker_DownloadPostProcessing.KEY_ARG_DOWNLOAD_IDS, lDownloadIDs)
+                                .putString(GlobalClass.EXTRA_STRING_WEB_ADDRESS, sWebPageURL) //Holding folder name.
+                                .putString(Worker_Import_DownloadImageHF.IMPORT_IMAGE_DOWNLOAD_ADDRESS, gsNodeData_src) //Holding folder name.
+                                .putString(Worker_Import_DownloadImageHF.IMPORT_IMAGE_DOWNLOAD_UAS, sUserAgent)
                                 .build();
-                        OneTimeWorkRequest otwrDownloadPostProcessor = new OneTimeWorkRequest.Builder(Worker_DownloadPostProcessing.class)
-                                .setInputData(dataDownloadPostProcessor)
-                                .addTag(Worker_DownloadPostProcessing.WORKER_TAG_DOWNLOAD_POST_PROCESSING) //To allow finding the worker later.
+                        OneTimeWorkRequest otwrDownloadImageHF = new OneTimeWorkRequest.Builder(Worker_Import_DownloadImageHF.class)
+                                .setInputData(dataDownloadImageHF)
+                                .addTag(Worker_Import_DownloadImageHF.TAG_WORKER_IMPORT_DOWNLOADIMAGEHF) //To allow finding the worker later.
                                 .build();
-                        WorkManager.getInstance(getContext()).enqueue(otwrDownloadPostProcessor);
-
-                        //Write a text file of the same file name to record details of the origin of the file. This
-                        //  text data file is to be used during the import process to add a bit of metadata.
-
-                        Uri uriImageMetadataFile;
-                        try {
-
-                            uriImageMetadataFile = DocumentsContract.createDocument(
-                                    GlobalClass.gcrContentResolver,
-                                    GlobalClass.gUriImageDownloadHoldingFolder,
-                                    GlobalClass.BASE_TYPE_TEXT, sMetadataFileName);
-                        } catch (Exception e) {
-                            Log.d("MenuItemClick", "Could not create metadata file for downloaded item.");
-                            return true;
-                        }
-                        if(uriImageMetadataFile == null){
-                            Log.d("MenuItemClick", "Could not create metadata file for downloaded item.");
-                            return true;
-                        }
-                        try {
-                            //Metadata file is read in routine Worker_Import_GetHoldingFolderDirectoryContents.java.
-                            OutputStream osImageMetadataFile = GlobalClass.gcrContentResolver.openOutputStream(uriImageMetadataFile, "wt");
-                            if(osImageMetadataFile == null){
-                                Log.d("MenuItemClick", "Could not write metadata file for downloaded item.");
-                                return true;
-                            }
-                            String sWebPageURL = webView.getUrl();
-                            if(sWebPageURL == null){
-                                Log.d("MenuItemClick", "No metadata to write to file for downloaded item.");
-                                return true;
-                            }
-
-                            //...........
-                            //Clean Metadata before attempting to write it to a file:
-                            boolean bIllegalString = false;
-                            boolean bIllegalDataFound = false;
-
-                            //Line up a field name (for messaging to the user), and the field value.
-                            String[][] sFieldsAndData = {
-                                    {"WebPageURL"		    	,sWebPageURL			},
-                                    {"OriginalFileName"		    ,sOriginalFileName	    }};
-
-                            //Create a stringbuilder to provide a message to the user if illegal characters are found:
-                            StringBuilder sbDataIssueNarrative = new StringBuilder();
-
-                            //Search the fields for illegal characters, and if they are found, replace the illegal
-                            //  characters and prepare a message for the user:
-                            //Go through all of the "illegal" strings/characters:
-                            for(String[] sIllegalStringSet: GlobalClass.gsIllegalRecordStrings) {
-                                //Go through all of the data fields:
-                                for(int i = 0; i < sFieldsAndData.length; i++){
-                                    bIllegalString = sFieldsAndData[i][GlobalClass.CHECKABLE].contains(sIllegalStringSet[GlobalClass.CHECKABLE]);
-                                    if(bIllegalString) {
-                                        bIllegalDataFound = true;
-                                        sbDataIssueNarrative.append("Illegal string sequence ").append(sIllegalStringSet[GlobalClass.PRINTABLE]).append(" found in ").append(sFieldsAndData[i][GlobalClass.PRINTABLE]).append(" field.\n");
-                                        sbDataIssueNarrative.append("Original data: ").append(sFieldsAndData[i][GlobalClass.CHECKABLE]).append("\n");
-                                        sFieldsAndData[i][GlobalClass.CHECKABLE] = sFieldsAndData[i][GlobalClass.CHECKABLE].replace(sIllegalStringSet[GlobalClass.CHECKABLE],"");
-                                        sbDataIssueNarrative.append("Modified data: ").append(sFieldsAndData[i][GlobalClass.CHECKABLE]).append("\n\n");
-                                        switch (i){
-                                            case 0: sWebPageURL             = sFieldsAndData[i][1]; break;
-                                            case 1: sOriginalFileName       = sFieldsAndData[i][1]; break;
-                                        }
-                                    }
-                                }
-                            }
-
-                            if(bIllegalDataFound){
-                                //The illegal data should have been corrected by the validation routine. Notify the user:
-                                Toast.makeText(getContext(), sbDataIssueNarrative.toString(), Toast.LENGTH_LONG).show();
-                            }
-                            //Data for file-write should now be devoid of any characters that would corrupt the file.
-                            //...........
-
-                            String sb = sWebPageURL + "\n" +
-                                    sOriginalFileName + "\n" +
-                                    GlobalClass.gicuCurrentUser.sUserName + "\n";
-                            osImageMetadataFile.write(sb.getBytes(StandardCharsets.UTF_8));
-
-                            osImageMetadataFile.flush();
-                            osImageMetadataFile.close();
-                        } catch (Exception e) {
-                            String sMessage = "" + e.getMessage();
-                            Log.d("VideoEnabledWebView", sMessage);
-                        }
-
-
+                        WorkManager.getInstance(getContext()).enqueue(otwrDownloadImageHF);
 
                         break;
 

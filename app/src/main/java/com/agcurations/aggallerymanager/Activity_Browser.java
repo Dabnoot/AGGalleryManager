@@ -2,6 +2,7 @@ package com.agcurations.aggallerymanager;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.OnApplyWindowInsetsListener;
 import androidx.core.view.ViewCompat;
@@ -93,8 +94,8 @@ public class Activity_Browser extends AppCompatActivity {
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return windowInsets;
         };
-        final RelativeLayout rlTopLevelLayout = findViewById(R.id.topLevelLayout);
-        ViewCompat.setOnApplyWindowInsetsListener(rlTopLevelLayout, systemBarsInsetsListener);
+        final CoordinatorLayout clTopLevelLayout = findViewById(R.id.topLevelLayout);
+        ViewCompat.setOnApplyWindowInsetsListener(clTopLevelLayout, systemBarsInsetsListener);
 
         //Instantiate the ViewModel sharing data between fragments:
         viewModel_browser = new ViewModelProvider(this).get(ViewModel_Browser.class);
@@ -259,6 +260,7 @@ public class Activity_Browser extends AppCompatActivity {
             filter.addAction(Worker_Browser_GetWebPagePreview.WORKER_BROWSER_GET_WEB_PAGE_PREVIEW_MESSAGE);
             filter.addAction(Worker_Browser_GetWebPageTabData.WORKER_BROWSER_GET_WEB_TAB_DATA_MESSAGE);
             filter.addAction(Worker_Browser_WriteWebPageTabData.WORKER_BROWSER_WRITE_WEB_PAGE_TAB_DATA_MESSAGE);
+            filter.addAction(Worker_Import_DownloadImageHF.IMPORT_IMAGE_DOWNLOAD_ACTION_RESPONSE);
             webPageTabDataServiceResponseReceiver = new BroadcastReceiver_ActivityBrowser();
             //registerReceiver(importDataServiceResponseReceiver, filter);
             LocalBroadcastManager.getInstance(this).registerReceiver(webPageTabDataServiceResponseReceiver, filter);
@@ -764,8 +766,12 @@ public class Activity_Browser extends AppCompatActivity {
 
             //Get boolean indicating that an error may have occurred:
             boolean bError = intent.getBooleanExtra(GlobalClass.EXTRA_BOOL_PROBLEM,false);
+            boolean bQuickMessage = intent.getBooleanExtra(GlobalClass.EXTRA_BOOL_QUICK_NOTIFICATION,false);
 
-            if (bError) {
+            if(bQuickMessage) {
+                String sMessage = intent.getStringExtra(GlobalClass.EXTRA_STRING_QUICK_NOTIFICATION);
+                Toast.makeText(context, sMessage, Toast.LENGTH_SHORT).show();
+            } else if (bError) {
                 String sMessage = intent.getStringExtra(GlobalClass.EXTRA_STRING_PROBLEM);
                 Toast.makeText(context, sMessage, Toast.LENGTH_LONG).show();
             } else {

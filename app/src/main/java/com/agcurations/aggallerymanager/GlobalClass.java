@@ -122,6 +122,10 @@ public class GlobalClass extends Application {
     public static final Uri[] gUriCatalogContentsFiles = new Uri[3];
     public static final Uri[] gUriCatalogTagsFiles = new Uri[3];
 
+    public static ArrayList<String> galsImageDownloadHoldingFolderNewNames = new ArrayList<>();
+    public static AtomicBoolean gAB_OkReadWrite_DLHFNNList = new AtomicBoolean(true);
+
+
     //Start Catalog Anaylsis globals
     public static List<TreeMap<String, ItemClass_File>> gtmicf_AllFileItemsInMediaFolder = new ArrayList<>(); //Used for catalog analysis
     // The treemap variable "gtmicf_AllFileItemsInMediaFolder" is an array list of 3 treemaps. Each
@@ -1332,6 +1336,28 @@ public class GlobalClass extends Application {
         long lCummulativeWaitTimeMS = 0;
         int iWaitTimeInvervalMS = 250;
         while(!GlobalClass.gAB_CatalogFileAvailable[iMediaCategory].get() && lCummulativeWaitTimeMS < lMaxWaitTimeMS){
+            try {
+                Thread.sleep(iWaitTimeInvervalMS);
+                lCummulativeWaitTimeMS += iWaitTimeInvervalMS;
+            } catch (Exception ignored){
+                return false;
+            }
+        }
+        if(lCummulativeWaitTimeMS >= lMaxWaitTimeMS){
+            return false;
+        }
+        return true;
+    }
+
+    public boolean IsHoldingFolderFileListAvailable(){
+        //Checks to see if a list of file names created this session is available.
+        // Used to avoid race condition on unique file name determination.
+        int iMaxWaitTimeMinutes = 5;
+        int iMaxWaitTimeSeconds = iMaxWaitTimeMinutes * 60;
+        long lMaxWaitTimeMS = iMaxWaitTimeSeconds * 1000;
+        long lCummulativeWaitTimeMS = 0;
+        int iWaitTimeInvervalMS = 250;
+        while(!gAB_OkReadWrite_DLHFNNList.get() && lCummulativeWaitTimeMS < lMaxWaitTimeMS){
             try {
                 Thread.sleep(iWaitTimeInvervalMS);
                 lCummulativeWaitTimeMS += iWaitTimeInvervalMS;
@@ -3714,6 +3740,17 @@ public class GlobalClass extends Application {
         broadcastIntent_Problem.addCategory(Intent.CATEGORY_DEFAULT);
         broadcastIntent_Problem.putExtra(EXTRA_BOOL_PROBLEM, true);
         broadcastIntent_Problem.putExtra(EXTRA_STRING_PROBLEM, sMessage);
+        LocalBroadcastManager.getInstance(getApplicationContext()).sendBroadcast(broadcastIntent_Problem);
+    }
+
+    public static final String EXTRA_BOOL_QUICK_NOTIFICATION = "com.agcurations.aggallerymanager.extra.BOOL_QUICK_NOTIFICATION";
+    public static final String EXTRA_STRING_QUICK_NOTIFICATION = "com.agcurations.aggallerymanager.extra.STRING_QUICK_NOTIFICATION";
+    void quickNotificationConfig(String sMessage, String sIntentActionFilter){
+        Intent broadcastIntent_Problem = new Intent();
+        broadcastIntent_Problem.setAction(sIntentActionFilter);
+        broadcastIntent_Problem.addCategory(Intent.CATEGORY_DEFAULT);
+        broadcastIntent_Problem.putExtra(EXTRA_BOOL_QUICK_NOTIFICATION, true);
+        broadcastIntent_Problem.putExtra(EXTRA_STRING_QUICK_NOTIFICATION, sMessage);
         LocalBroadcastManager.getInstance(getApplicationContext()).sendBroadcast(broadcastIntent_Problem);
     }
 

@@ -375,10 +375,12 @@ public class Worker_DownloadPostProcessing  extends Worker {
                                         sDownloadFailedReason = "File not found.";
                                         break;
                                 }
-                                sMessage = "\nThere was a problem with a download.";
+                                sMessage = "There was a problem with a download.";
+                                globalClass.quickNotificationConfig(sMessage, DOWNLOAD_POST_PROCESSING_ACTION_RESPONSE);
                                 sMessage = sMessage + "\n" + "Download: " + sDownloadURI;
                                 sMessage = sMessage + "\n" + "Reason ID: " + iReasonID;
                                 sMessage = sMessage + "\n" + "Reason text: " + sDownloadFailedReason;
+                                globalClass.quickNotificationConfig("Reason text: " + sDownloadFailedReason, DOWNLOAD_POST_PROCESSING_ACTION_RESPONSE);
                                 lFileCountProgressNumerator++;
                                 iFileCountProgressBarValue = Math.round((lFileCountProgressNumerator / (float) lFileCountProgressDenominator) * 100);
                                 iProgressBarValue = 0;
